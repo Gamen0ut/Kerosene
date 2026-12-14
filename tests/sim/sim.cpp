@@ -121,7 +121,7 @@ extern int simDresses, simAsks, simDressCalls;
 extern std::function<void(const Ped&, int)> simDress;
 }
 namespace npc { void select(const Ped& p); }
-namespace ui { extern const int kChristmasAccent; int themeCount(); }  // ui.cpp (the holiday theme)
+namespace ui { extern const int kChristmasAccent; int themeCount(); int currentMenu(); bool textInputActive(); }  // ui.cpp (the holiday theme; Search Menu)
 namespace simcat {  // the wardrobe catalog, to pick real pieces by category
 struct CatCategory { const char* name; int group; };
 struct CatItem { uint32_t id; uint16_t cat; uint16_t name, variant; uint8_t gender; };
@@ -1167,8 +1167,49 @@ int main() {
     CHECK(std::fabs(playerPos().x - 500.f) < 0.01f && std::fabs(playerPos().z - 13.3f) < 0.05f && !playerPos().frozen,
           "waypoint: put on the ground once it loaded, car and all (z %.1f)", playerPos().z);
 
-    printf("== mission fail needs a second press\n");
+    printf("== step ahead / up / down (#179)\n");
+    {
+        const float x0 = playerPos().x, y0 = playerPos().y, z0 = playerPos().z;
+        CHECK(selectRow("Step Up"), "found Step Up"); shot("09c_step"); tap(VK_RETURN); frames(2);
+        CHECK(std::fabs(playerPos().z - (z0 + 1.f)) < 0.01f && std::fabs(playerPos().x - x0) < 0.01f, "Step Up: 1 m up, car and all (z %.2f)", playerPos().z);
+        CHECK(selectRow("Step Ahead"), "found Step Ahead"); tap(VK_RETURN); frames(2);
+        const float moved = std::hypot(playerPos().x - x0, playerPos().y - y0);
+        CHECK(std::fabs(moved - 1.f) < 0.01f && std::fabs(playerPos().z - (z0 + 1.f)) < 0.01f, "Step Ahead: 1 m forward, same height (moved %.2f m)", moved);
+        CHECK(selectRow("Step Distance"), "found Step Distance"); tap(VK_RIGHT); frames(2);
+        CHECK(selectRow("Step Down"), "found Step Down"); tap(VK_RETURN); frames(2);
+        CHECK(std::fabs(playerPos().z - (z0 - 1.f)) < 0.01f, "Step Distance 2 m: Step Down goes 2 m down (z %.2f)", playerPos().z);
+        FILE* sf = fopen((g_root + "mods/Kerosene/settings.ini").c_str(), "r"); bool kept = false;
+        if (sf) { while (fgets(buf, sizeof buf, sf)) if (std::string(buf).rfind("step_distance=2", 0) == 0) kept = true; fclose(sf); }
+        CHECK(kept, "Step Distance saved to settings.ini");
+        CHECK(selectRow("Step Distance"), "found Step Distance again"); tap(VK_LEFT); frames(2);
+    }
+
+    printf("== search the menu (#147)\n");
     tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(open("Search Menu"), "opened Search Menu");
+    CHECK(ui::textInputActive(), "it asks what to look for");
+    const int searchPage = ui::currentMenu();
+    type("god"); tap(VK_RETURN); frames(3);
+    CHECK(selectRow("God Mode", 1), "the first result is God Mode, selected");
+    shot("09b_menu_search");
+    tap(VK_RETURN); frames(3);
+    CHECK(ui::currentMenu() != searchPage && selectRow("God Mode", 1) && selectRow("Noclip"), "picking it opens Player with God Mode selected");
+    tap(VK_BACK); frames(2);
+    CHECK(open("Search Menu"), "Search Menu again");
+    CHECK(ui::textInputActive(), "it asks again, with the last search");
+    for (int i = 0; i < 3; ++i) tap(VK_BACK);
+    type("step dist"); tap(VK_RETURN); frames(3);
+    CHECK(selectRow("Step Distance", 1), "found Step Distance on a page that builds itself (Teleport & Bookmarks)");
+    tap(VK_RETURN); frames(3);
+    CHECK(ui::currentMenu() != searchPage && selectRow("Step Distance", 1) && selectRow("Undo Last Teleport"), "picking it opens Teleport & Bookmarks with the row selected");
+    tap(VK_BACK); frames(2);
+    CHECK(open("Search Menu"), "Search Menu a third time");
+    for (int i = 0; i < 9; ++i) tap(VK_BACK);
+    type("zzqx"); tap(VK_RETURN); frames(3);
+    CHECK(selectRow("No matches", 3), "nonsense: No matches");
+    tap(VK_BACK); frames(2);
+
+    printf("== mission fail needs a second press\n");
     CHECK(open("Mission"), "opened Mission");
     int hb = countCalls("SET_ENTITY_HEALTH"); tap(VK_RETURN); frames(2);
     CHECK(countCalls("SET_ENTITY_HEALTH") == hb, "first press only arms it");
