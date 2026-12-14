@@ -137,6 +137,8 @@ inline BOOL GetFileAttributesExW(const wchar_t*, GET_FILEEX_INFO_LEVELS, void*) 
 inline LONG CompareFileTime(const FILETIME* a, const FILETIME* b) { return a->dwLowDateTime == b->dwLowDateTime && a->dwHighDateTime == b->dwHighDateTime ? 0 : 1; }
 typedef void* HANDLE;
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
+inline HANDLE GetCurrentProcess(){ return INVALID_HANDLE_VALUE; }
+inline BOOL GetProcessTimes(HANDLE, FILETIME*, FILETIME*, FILETIME*, FILETIME*){ return FALSE; }
 struct WIN32_FIND_DATAW { DWORD dwFileAttributes; wchar_t cFileName[260]; };
 inline HANDLE FindFirstFileW(const wchar_t*, WIN32_FIND_DATAW*) { return INVALID_HANDLE_VALUE; }
 inline BOOL FindNextFileW(HANDLE, WIN32_FIND_DATAW*) { return 0; }
